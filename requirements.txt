@@ -1,0 +1,6 @@
+flask
+httpx
+anthropic
+requests
+gunicorn
+python-dotenv

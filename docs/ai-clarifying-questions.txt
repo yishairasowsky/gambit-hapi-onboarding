@@ -1,0 +1,36 @@
+AI CLARIFYING QUESTIONS — before finalizing the design
+=======================================================
+(As required by HAPI Flow: Human Thinking stage)
+
+Please answer these before we lock the plan.
+
+1. REFINEMENT FLOW
+   After the first verdict, should the user be able to say
+   "swap out Williams for someone cheaper" and have the harness
+   modify the existing trade — or should each message start
+   a fresh trade?
+   Honestly this sounds a little bit like Greek to me like I don't know what a verdict is but I guess it means the validity status of whether the suggested trade is acceptable or not based on legal guidelines our strategic guidelines or financial guidelines I don't know
+
+2. ERROR EXPERIENCE
+   If I say "trade LeBron James" and he's not in the bball-GM
+   roster, what should happen? Should the bot ask me to pick
+   someone else, or just say "not found"?
+   Well I think it is good to say not found Don't just ask me to pick someone else but it probably makes sense to say not found and hey would you like to pick someone else
+
+3. VERDICT TIMING
+   Should the harness automatically call request_verdict after
+   every player is added — or only when the user explicitly asks
+   for a verdict (e.g. "is this trade legal?")?
+   I don't know but usually you would think that it should give you the answer even without asking you because obviously the user wants to ask that no matter what and ask whether it's legal so you probably don't want to wait for them to have to click something that is asking whether it's legal do you know what I mean
+
+4. GUI DETAIL LEVEL
+   The right panel mirrors trade state. How much detail do you
+   want there? Just team names + player names, or also salary
+   numbers and the verdict badge?
+   Yeah probably the more the more information the better
+
+5. TONE OF CHAT RESPONSES
+   Should the bot be brief and functional ("Trade valid. BOS gets
+   Huerter.") or more conversational ("Great — that trade works!
+   Here's the salary breakdown...")?
+   Personally I think that your first one is too terse and last one is too chatty

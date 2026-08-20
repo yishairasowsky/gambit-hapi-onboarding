@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NBA Trade Chat</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #111;
+      color: #eee;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #1a1a1a;
+      padding: 12px 20px;
+      font-size: 18px;
+      font-weight: bold;
+      border-bottom: 1px solid #333;
+    }
+
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* --- Chat panel --- */
+    .chat-panel {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      border-right: 1px solid #333;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      font-size: 14px;
+    }
+
+    .message.user {
+      background: #2563eb;
+      align-self: flex-end;
+    }
+
+    .message.bot {
+      background: #1e1e1e;
+      border: 1px solid #333;
+      align-self: flex-start;
+    }
+
+    .trace {
+      font-size: 11px;
+      color: #888;
+      margin-top: 6px;
+      font-family: monospace;
+    }
+
+    .input-row {
+      display: flex;
+      padding: 12px;
+      gap: 8px;
+      border-top: 1px solid #333;
+      background: #1a1a1a;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #222;
+      color: #eee;
+      font-size: 14px;
+      outline: none;
+    }
+
+    input[type="text"]:focus { border-color: #2563eb; }
+
+    button {
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:disabled { background: #444; cursor: not-allowed; }
+
+    /* --- Trade panel --- */
+    .trade-panel {
+      width: 340px;
+      overflow-y: auto;
+      padding: 16px;
+      background: #161616;
+    }
+
+    .trade-panel h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      color: #888;
+      margin-bottom: 12px;
+      letter-spacing: 0.05em;
+    }
+
+    .verdict-badge {
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 14px;
+      margin-bottom: 16px;
+      display: none;
+    }
+
+    .verdict-badge.valid { background: #14532d; color: #4ade80; }
+    .verdict-badge.invalid { background: #450a0a; color: #f87171; }
+
+    .team-block {
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .team-name {
+      font-weight: bold;
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 4px 0;
+      border-top: 1px solid #2a2a2a;
+      color: #ccc;
+    }
+
+    .salary { color: #888; }
+
+    .message.bot table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13px; }
+    .message.bot th, .message.bot td { border: 1px solid #444; padding: 5px 8px; text-align: left; }
+    .message.bot th { background: #2a2a2a; }
+    .message.bot p { margin: 6px 0; }
+    .message.bot ul, .message.bot ol { padding-left: 18px; margin: 6px 0; }
+
+    .thinking { color: #888; font-style: italic; }
+    .dots span { animation: blink 1.4s infinite; }
+    .dots span:nth-child(2) { animation-delay: 0.2s; }
+    .dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink { 0%,80%,100% { opacity:0 } 40% { opacity:1 } }
+
+    .empty-state {
+      color: #555;
+      font-size: 13px;
+      text-align: center;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+
+<header>NBA Trade Chat</header>
+
+<div class="main">
+
+  <!-- Chat panel -->
+  <div class="chat-panel">
+    <div class="messages" id="messages">
+      <div class="message bot">Hi! Describe a trade and I'll check if it works under NBA salary rules.
+
+Try: "Trade Derrick White from Boston to Chicago for Norman Powell"</div>
+    </div>
+    <div class="input-row">
+      <input type="text" id="input" placeholder="Describe a trade..." />
+      <button id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <!-- Trade state mirror -->
+  <div class="trade-panel">
+    <h2>Trade State</h2>
+    <div id="verdict-badge" class="verdict-badge"></div>
+    <div id="trade-state-body">
+      <div class="empty-state">No trade in progress yet.</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let sessionId = null;
+
+  document.getElementById("input").addEventListener("keydown", e => {
+    if (e.key === "Enter") sendMessage();
+  });
+
+  async function sendMessage() {
+    const input = document.getElementById("input");
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    input.value = "";
+    appendMessage("user", msg);
+    setLoading(true);
+
+    const thinkingEl = appendThinking();
+
+    try {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg, session_id: sessionId }),
+      });
+      const data = await res.json();
+      sessionId = data.session_id;
+
+      thinkingEl.remove();
+      appendMessage("bot", data.reply, data.trace);
+      updateTradePanel(data.trade_state);
+    } catch (err) {
+      thinkingEl.remove();
+      appendMessage("bot", "Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function appendMessage(role, text, trace) {
+    const msgs = document.getElementById("messages");
+    const div = document.createElement("div");
+    div.className = `message ${role}`;
+    if (role === "bot") {
+      div.innerHTML = marked.parse(text);
+    } else {
+      div.textContent = text;
+    }
+
+    if (trace && trace.length > 0) {
+      const traceDiv = document.createElement("div");
+      traceDiv.className = "trace";
+      traceDiv.textContent = "↳ " + trace.join("  ↳ ");
+      div.appendChild(traceDiv);
+    }
+
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  function updateTradePanel(state) {
+    const badge = document.getElementById("verdict-badge");
+    const body = document.getElementById("trade-state-body");
+
+    // Verdict badge
+    if (state.verdict) {
+      badge.style.display = "block";
+      if (state.verdict.isValid) {
+        badge.className = "verdict-badge valid";
+        badge.textContent = "✓ TRADE VALID";
+      } else {
+        badge.className = "verdict-badge invalid";
+        badge.textContent = "✗ TRADE INVALID";
+      }
+    } else {
+      badge.style.display = "none";
+    }
+
+    // Teams and players
+    if (!state.team_a && !state.team_b) {
+      body.innerHTML = '<div class="empty-state">No trade in progress yet.</div>';
+      return;
+    }
+
+    const teams = [state.team_a, state.team_b].filter(Boolean);
+    body.innerHTML = teams.map(team => {
+      const sending = state.players.filter(p => p.from_team === team);
+      const receiving = state.players.filter(p => p.to_team === team);
+      const rows = [
+        ...sending.map(p => `<div class="player-row"><span>↑ ${p.name}</span><span class="salary">$${(p.salary/1e6).toFixed(1)}M</span></div>`),
+        ...receiving.map(p => `<div class="player-row"><span>↓ ${p.name}</span><span class="salary">$${(p.salary/1e6).toFixed(1)}M</span></div>`),
+      ].join("") || '<div class="player-row" style="color:#555">No players yet</div>';
+
+      return `<div class="team-block">
+        <div class="team-name">${team}</div>
+        ${rows}
+      </div>`;
+    }).join("");
+  }
+
+  function appendThinking() {
+    const msgs = document.getElementById("messages");
+    const div = document.createElement("div");
+    div.className = "message bot thinking";
+    div.innerHTML = '<span class="dots">Checking trade<span>.</span><span>.</span><span>.</span></span>';
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return div;
+  }
+
+  function setLoading(loading) {
+    const btn = document.getElementById("send-btn");
+    btn.disabled = loading;
+    btn.textContent = loading ? "..." : "Send";
+  }
+</script>
+
+</body>
+</html>

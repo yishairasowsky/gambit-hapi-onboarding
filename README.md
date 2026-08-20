@@ -1,76 +1,101 @@
-# gambit-hapi-onboarding
+# NBA Trade Chat
 
-Self-contained onboarding for **HAPI Flow** — Gambit's **Human & Artificial Planning Intelligence** workflow — plus a hands-on design/build exercise.
+A chat-first interface over the [bball-GM.com](https://bball-gm.com) NBA trade machine. Describe a trade in natural language — the app validates it against real CBA rules and shows the verdict in both chat and a live GUI mirror.
 
-Built for candidates and collaborators outside the Gambit monorepo. Everything you need is in this repository.
-
-## Start here
-
-| Order | File | What it is |
-|-------|------|------------|
-| 1 | [`gambit-onboarding-task.md`](./gambit-onboarding-task.md) | **Main brief** — HAPI vision, learning path, task, delivery requirements |
-| 2 | [`git-workshop.html`](./git-workshop.html) | Git workshop slides — open in a browser |
-| 3 | [`gambit-claude-guide.md`](./gambit-claude-guide.md) | Claude + Git learning guide |
-| 4 | [`bball-gm-engine-teardown.md`](./bball-gm-engine-teardown.md) | bball-GM API + GUI reference — read before Part 3 |
-| 5 | [`claude-git-workshop/`](./claude-git-workshop/) | Workshop exercises, handouts, sample repos |
-
-Read `gambit-onboarding-task.md` top to bottom. Use the other files during **Part 2** of that document.
-
-## Quick open
-
-```bash
-git clone https://github.com/gambit-lab/gambit-hapi-onboarding.git
-cd gambit-hapi-onboarding
-
-# Slides (macOS)
-open git-workshop.html
-
-# Or serve locally if your browser blocks file:// assets
-python3 -m http.server 8080
-# then open http://localhost:8080/git-workshop.html
-```
-
-## What's in this repo
-
-```
-gambit-hapi-onboarding/
-├── README.md                    ← you are here
-├── gambit-onboarding-task.md    ← full onboarding brief (HAPI + task + delivery)
-├── bball-gm-engine-teardown.md  ← bball-GM API + GUI reference for the exercise
-├── git-workshop.html            ← Git + AI workshop presentation
-├── gambit-claude-guide.md       ← Claude Code + Git primer
-└── claude-git-workshop/         ← workshop materials (handouts, sample apps, exercises)
-    ├── README.md
-    ├── 05-cheat-sheet.md
-    ├── 07-pre-flight-setup-guide.md
-    ├── 09-student-syllabus.md
-    ├── handouts/
-    ├── sample-repo/
-    └── streakkeeper/
-```
-
-## Delivery (for candidates)
-
-This repo is a **GitHub template**. Don't fork it — click **“Use this template” → “Create a new repository”**, keep it **public**, and do your work there. Open your PR **inside your own repo** (feature branch → your `main`) and send us the link. Do **not** open a PR against this repo.
-
-When you complete the task, submit:
-
-1. **Live demo** — LLM chat app deployed on a free host (Render, Railway, Vercel, etc.)
-2. **Pull request in your own repo** with:
-   - `docs/human-plan.md` — your plan *before* heavy AI execution
-   - `docs/ai-plan.md` — the implementation plan you approved (include your harness + tool schema)
-   - `docs/end-of-session.md` — handoff snapshot of the human ↔ AI working session (for resuming with another agent/model)
-   - `docs/qa-plan.md` — how to verify the deployed app (manual + optional browser-agent automation)
-   - Application source code — an **LLM harness**: an agentic tool-calling loop, not a single prompt
-   - `README.md` explaining how to run and deploy
-
-See **Delivery** in [`gambit-onboarding-task.md`](./gambit-onboarding-task.md) for full acceptance criteria.
-
-## External links
-
-- [bball-GM.com](http://bball-gm.com) — reference trade-builder GUI for the exercise
-- [Claude Code in Action](https://anthropic.skilljar.com/claude-code-in-action) — Anthropic's free course (recommended)
+**Live demo:** https://gambit-hapi-onboarding-t6sp.onrender.com
 
 ---
 
-*Gambit Labs · 2026*
+## What it does
+
+Instead of clicking through a GUI to build a trade, you just type:
+
+> "Trade Derrick White from Boston to Chicago for Norman Powell"
+
+The app:
+1. Parses your intent through an **LLM tool-calling harness**
+2. Calls `set_teams`, `add_player`, and `request_verdict` as structured tools
+3. Hits the real bball-GM validation API
+4. Returns the verdict in plain English with salary math and violation reasons
+5. Updates the trade state panel live
+
+---
+
+## Architecture
+
+```
+User message
+  → TradeHarness (harness.py)
+      → Claude API with tool definitions
+      → model calls set_teams / add_player / request_verdict
+      → tools.py executes each call against TradeState
+      → bball_client.py hits bball-gm.com/api/trades/validate
+  → structured reply + tool trace returned to frontend
+  → static/index.html updates chat + right panel
+```
+
+**Key files:**
+
+| File | Purpose |
+|------|---------|
+| `harness.py` | LLM harness — owns all model calls, message history, tool loop |
+| `tools.py` | Tool definitions + execution logic |
+| `trade_state.py` | Trade state dataclass |
+| `bball_client.py` | bball-GM API client (teams, players, validation) |
+| `main.py` | Flask server, session management |
+| `static/index.html` | Chat UI + trade state mirror panel |
+
+---
+
+## How to run locally
+
+```bash
+# 1. Clone the repo
+git clone https://github.com/yishairasowsky/gambit-hapi-onboarding.git
+cd gambit-hapi-onboarding
+
+# 2. Install dependencies (Python 3.11+)
+pip install flask anthropic requests python-dotenv
+
+# 3. Add your Anthropic API key
+echo "ANTHROPIC_API_KEY=your-key-here" > .env
+
+# 4. Run
+python -m flask run --port 5000
+
+# 5. Open http://127.0.0.1:5000
+```
+
+---
+
+## How it was deployed
+
+Deployed on [Render](https://render.com) (free tier):
+1. Push repo to GitHub
+2. New Web Service → connect repo
+3. Build command: `pip install -r requirements.txt`
+4. Start command: `python -m flask run --host 0.0.0.0 --port $PORT`
+5. Add env var: `ANTHROPIC_API_KEY`
+
+Note: free tier sleeps after 15 min inactivity — first request after sleep takes ~30s.
+
+---
+
+## Running the automated test
+
+Requires the app running locally on port 5000:
+
+```bash
+python -m pytest tests/test_happy_path.py -v
+```
+
+---
+
+## Design docs
+
+| Doc | Purpose |
+|-----|---------|
+| [docs/human-plan.md](docs/human-plan.md) | Goal, scope, UX principles, "why me" |
+| [docs/ai-plan.md](docs/ai-plan.md) | Harness architecture, tool schema, output format |
+| [docs/end-of-session.md](docs/end-of-session.md) | Session handoff |
+| [docs/qa-plan.md](docs/qa-plan.md) | Manual + automated QA checklist |
