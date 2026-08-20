@@ -1,4 +1,3 @@
-import asyncio
 from trade_state import TradeState, Player
 import bball_client
 
@@ -42,13 +41,12 @@ TOOL_DEFINITIONS = [
 
 
 def execute_tool(name: str, inputs: dict, state: TradeState, trace: list) -> str:
-    """Execute a single tool call and return a result string for the model."""
     if name == "set_teams":
         return _set_teams(inputs, state, trace)
     if name == "add_player":
         return _add_player(inputs, state, trace)
     if name == "request_verdict":
-        return asyncio.get_event_loop().run_until_complete(_request_verdict(state, trace))
+        return _request_verdict(state, trace)
     if name == "get_trade_state":
         trace.append("get_trade_state()")
         return str(state.to_dict())
@@ -56,16 +54,13 @@ def execute_tool(name: str, inputs: dict, state: TradeState, trace: list) -> str
 
 
 def _set_teams(inputs: dict, state: TradeState, trace: list) -> str:
-    team_a_str = inputs["team_a"]
-    team_b_str = inputs["team_b"]
-
-    team_a = bball_client.find_team(team_a_str)
-    team_b = bball_client.find_team(team_b_str)
+    team_a = bball_client.find_team(inputs["team_a"])
+    team_b = bball_client.find_team(inputs["team_b"])
 
     if not team_a:
-        return f"Team not found: '{team_a_str}'. Please use a valid team name or abbreviation."
+        return f"Team not found: '{inputs['team_a']}'. Please use a valid team name or abbreviation."
     if not team_b:
-        return f"Team not found: '{team_b_str}'. Please use a valid team name or abbreviation."
+        return f"Team not found: '{inputs['team_b']}'. Please use a valid team name or abbreviation."
 
     state.team_a = team_a["abbreviation"]
     state.team_b = team_b["abbreviation"]
@@ -108,7 +103,7 @@ def _add_player(inputs: dict, state: TradeState, trace: list) -> str:
     return f"Added {player['name']} (${salary:,}) from {from_team} to {to_team}."
 
 
-async def _request_verdict(state: TradeState, trace: list) -> str:
+def _request_verdict(state: TradeState, trace: list) -> str:
     if not state.teams_set():
         return "set_teams must be called before requesting a verdict."
     if not state.players:
@@ -116,29 +111,20 @@ async def _request_verdict(state: TradeState, trace: list) -> str:
 
     team_map: dict[str, dict] = {}
     for p in state.players:
-        if p.from_team not in team_map:
-            team_id = state.team_a_id if p.from_team == state.team_a else state.team_b_id
-            team_map[p.from_team] = {
-                "teamId": team_id,
-                "sendingPlayerIds": [],
-                "receivingPlayerIds": [],
-                "sendingPickIds": [],
-                "receivingPickIds": [],
-            }
-        if p.to_team not in team_map:
-            team_id = state.team_a_id if p.to_team == state.team_a else state.team_b_id
-            team_map[p.to_team] = {
-                "teamId": team_id,
-                "sendingPlayerIds": [],
-                "receivingPlayerIds": [],
-                "sendingPickIds": [],
-                "receivingPickIds": [],
-            }
+        for team_abbr in [p.from_team, p.to_team]:
+            if team_abbr not in team_map:
+                team_id = state.team_a_id if team_abbr == state.team_a else state.team_b_id
+                team_map[team_abbr] = {
+                    "teamId": team_id,
+                    "sendingPlayerIds": [],
+                    "receivingPlayerIds": [],
+                    "sendingPickIds": [],
+                    "receivingPickIds": [],
+                }
         team_map[p.from_team]["sendingPlayerIds"].append(p.id)
         team_map[p.to_team]["receivingPlayerIds"].append(p.id)
 
-    payload = {"teams": list(team_map.values())}
-    result = await bball_client.validate_trade(payload)
+    result = bball_client.validate_trade({"teams": list(team_map.values())})
     state.verdict = result
 
     status = "VALID" if result.get("isValid") else "INVALID"

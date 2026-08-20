@@ -1,11 +1,16 @@
+import os
 import anthropic
+from dotenv import load_dotenv
 from trade_state import TradeState
 from tools import TOOL_DEFINITIONS, execute_tool
+
+load_dotenv()
 
 SYSTEM_PROMPT = """You are an NBA trade assistant. Help users build and validate trades using the tools available.
 
 Rules:
-- Always call set_teams first before adding players.
+- You can call multiple tools in a single response to save time — e.g. call set_teams and all add_player calls together, then request_verdict in the next step.
+- Always call set_teams before add_player.
 - Call add_player once for each player being traded.
 - After all players are added, automatically call request_verdict — do not wait for the user to ask.
 - If a player name is not found, tell the user and ask them to try a different name.
