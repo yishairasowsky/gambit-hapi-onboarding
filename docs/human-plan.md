@@ -11,9 +11,15 @@ The interesting problem here isn't basketball — it's the translation layer. Ho
 
 ---
 
-## What felt clunky about the GUI
+## What felt clunky about the GUI (from real use)
 
-Finding the right player on the right team at the right salary required a lot of scrolling and clicking. It should be easier to just say "send the mid-level guy from Boston" and have the app figure it out.
+Observed after building 3 trades on bball-GM:
+
+- **Verdict reason is buried.** Valid/invalid is clear in big text, but the reason why is tiny print most users won't read. In chat, the reason must be prominent — not an afterthought.
+- **CBA rule tags are invisible.** The legal citations are so small they go unnoticed. In chat, if a rule matters, say it in plain English — don't hide it behind a tag.
+- **"Keep Trade" is unclear.** After a valid verdict, the next action isn't obvious. In chat, the bot should tell the user what they can do next.
+- **Multi-player trades feel the same as single-player.** The screen doesn't help you understand which player combination is causing a problem. In chat, the bot should be able to say "the issue is White at $30.3M — Chicago can only absorb $X under current rules."
+- **Scrolling to find players by salary is tedious.** You have to scroll through the whole roster to find someone in a certain salary range. In chat you should be able to say "give me someone from Boston around $10M."
 
 ---
 
