@@ -2,7 +2,7 @@
 
 A chat-first interface over the [bball-GM.com](https://bball-gm.com) NBA trade machine. Describe a trade in natural language — the app validates it against real CBA rules and shows the verdict in both chat and a live GUI mirror.
 
-**Live demo:** _[URL added after deployment]_
+**Live demo:** https://gambit-hapi-onboarding-t6sp.onrender.com
 
 ---
 
